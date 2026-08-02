@@ -1,4 +1,4 @@
-# MCP Open-Source Super Agent
+# mcp-server-github-trend
 
 <div align="center">
 
