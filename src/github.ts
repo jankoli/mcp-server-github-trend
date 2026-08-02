@@ -3,9 +3,11 @@ import type {
   Issue,
   LanguageBreakdown,
   RateLimitInfo,
+  Release,
   Repository,
   SearchResult,
   ServerConfig,
+  User,
 } from './types.js';
 import { InMemoryCache } from './cache.js';
 import { Logger } from './logger.js';
@@ -230,6 +232,43 @@ export class GitHubClient {
     return this.cachedFetch(
       ['rate_limit'],
       this.buildUrl('/rate_limit')
+    );
+  }
+
+  async getUser(username: string): Promise<User> {
+    return this.cachedFetch(
+      ['users', username],
+      this.buildUrl(`/users/${username}`)
+    );
+  }
+
+  async searchUsers(params: {
+    query: string;
+    sort?: 'followers' | 'repositories' | 'joined';
+    order?: 'desc' | 'asc';
+    per_page?: number;
+    page?: number;
+  }): Promise<{ total_count: number; incomplete_results: boolean; items: User[] }> {
+    const searchParams = new URLSearchParams({
+      q: params.query,
+      sort: params.sort ?? 'followers',
+      order: params.order ?? 'desc',
+      per_page: String(this.clampPerPage(params.per_page)),
+      page: String(Math.max(params.page ?? 1, 1)),
+    });
+    return this.cachedFetch(
+      ['search', 'users', params.query, searchParams.toString()],
+      this.buildUrl('/search/users', searchParams)
+    );
+  }
+
+  async getRepositoryReleases(owner: string, repo: string, per_page?: number): Promise<Release[]> {
+    const searchParams = new URLSearchParams({
+      per_page: String(this.clampPerPage(per_page)),
+    });
+    return this.cachedFetch(
+      ['releases', owner, repo, searchParams.toString()],
+      this.buildUrl(`/repos/${owner}/${repo}/releases`, searchParams)
     );
   }
 

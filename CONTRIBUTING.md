@@ -17,17 +17,21 @@ npm test
 - `src/logger.ts` — 结构化日志
 - `src/github.ts` — GitHub API 客户端，包含重试与超时逻辑
 - `src/formatters.ts` — 输出格式化
+- `src/analytics.ts` — 仓库健康度、对比、趋势聚合等分析逻辑
 - `src/tools.ts` — MCP 工具注册
-- `src/index.ts` — 服务入口
+- `src/index.ts` — 服务入口，同时根据参数分发到 CLI
+- `src/cli.ts` — 命令行界面
 - `tests/` — 单元测试
 
 ## 新增工具的流程
 
 1. 在 `src/github.ts` 的 `GitHubClient` 中添加对应的数据获取方法
 2. 在 `src/formatters.ts` 中添加输出格式化函数
-3. 在 `src/tools.ts` 的 `createTools` 中注册工具，使用 Zod 定义输入 Schema
-4. 在 `tests/` 中补充单元测试
-5. 更新 `README.md` 的能力表格
+3. 如果涉及分析/聚合，在 `src/analytics.ts` 中补充逻辑
+4. 在 `src/tools.ts` 的 `createTools` 中注册工具，使用 Zod 定义输入 Schema
+5. 如适合 CLI 使用，在 `src/cli.ts` 中添加子命令
+6. 在 `tests/` 中补充单元测试
+7. 更新 `README.md` 的能力表格和 CLI 参考
 
 ## 提交规范
 

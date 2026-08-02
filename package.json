@@ -1,7 +1,7 @@
 {
   "name": "mcp-server-github-trend",
-  "version": "1.1.0",
-  "description": "An enterprise-grade MCP server for discovering GitHub open-source trends, searching repositories, analyzing languages, and reading READMEs.",
+  "version": "2.0.0",
+  "description": "Production-ready MCP server and CLI for GitHub open-source intelligence: trends, search, repository health, user insights, and release tracking.",
   "type": "module",
   "main": "dist/index.js",
   "bin": "dist/index.js",
@@ -13,6 +13,7 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
+    "cli": "node dist/cli.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "tsc --noEmit",
@@ -26,7 +27,9 @@
     "trending",
     "open-source",
     "model-context-protocol",
-    "ai-tools"
+    "ai-tools",
+    "cli",
+    "repository-analytics"
   ],
   "author": "jankoli",
   "license": "MIT",

@@ -1,6 +1,7 @@
 import { z } from 'zod/v4';
 import type { GitHubClient } from './github.js';
 import * as formatters from './formatters.js';
+import { buildTrendingReport, compareRepositories, computeRepoHealth } from './analytics.js';
 
 export function createTools(client: GitHubClient) {
   return [
@@ -162,6 +163,116 @@ export function createTools(client: GitHubClient) {
         const result = await client.searchIssues(args);
         return {
           content: [{ type: 'text' as const, text: formatters.formatIssues(result) }],
+        };
+      },
+    },
+    {
+      name: 'get_repository_health',
+      description:
+        'Analyze the overall health of a GitHub repository by combining metadata, language data, and contributor activity into a single score with actionable suggestions.',
+      inputSchema: z.object({
+        owner: z.string().describe('Repository owner'),
+        repo: z.string().describe('Repository name'),
+      }),
+      async handler(args: { owner: string; repo: string }) {
+        const [repo, languages, contributors] = await Promise.all([
+          client.getRepository(args.owner, args.repo),
+          client.getRepositoryLanguages(args.owner, args.repo),
+          client.getRepositoryContributors(args.owner, args.repo, 30),
+        ]);
+        const health = computeRepoHealth(repo, languages, contributors);
+        return {
+          content: [{ type: 'text' as const, text: formatters.formatHealth(health) }],
+        };
+      },
+    },
+    {
+      name: 'compare_repositories',
+      description:
+        'Compare multiple GitHub repositories side-by-side using a composite scoring model based on stars, forks, maintenance recency, and community signals.',
+      inputSchema: z.object({
+        repos: z
+          .array(z.string().regex(/^[\w.-]+\/[\w.-]+$/))
+          .min(2)
+          .max(10)
+          .describe('List of repositories in "owner/repo" format'),
+      }),
+      async handler(args: { repos: string[] }) {
+        const repos = await Promise.all(args.repos.map((fullName) => {
+          const [owner, repo] = fullName.split('/');
+          return client.getRepository(owner, repo);
+        }));
+        const comparison = compareRepositories(repos);
+        return {
+          content: [{ type: 'text' as const, text: formatters.formatComparison(comparison) }],
+        };
+      },
+    },
+    {
+      name: 'get_trending_report',
+      description:
+        'Generate an aggregated report of recently created popular repositories, including total stars, language distribution, and trending topics.',
+      inputSchema: z.object({
+        language: z.string().optional().describe('Filter by programming language'),
+        since: z.enum(['daily', 'weekly', 'monthly']).optional().describe('Time window'),
+        per_page: z.number().int().min(1).max(100).optional().describe('Number of repositories to analyze'),
+      }),
+      async handler(args: { language?: string; since?: 'daily' | 'weekly' | 'monthly'; per_page?: number }) {
+        const result = await client.getTrendingRepositories(args);
+        const report = buildTrendingReport(result.items);
+        return {
+          content: [{ type: 'text' as const, text: formatters.formatTrendingReport(report) }],
+        };
+      },
+    },
+    {
+      name: 'get_user_profile',
+      description: 'Get public profile information for a GitHub user or organization.',
+      inputSchema: z.object({
+        username: z.string().describe('GitHub username or organization name'),
+      }),
+      async handler(args: { username: string }) {
+        const user = await client.getUser(args.username);
+        return {
+          content: [{ type: 'text' as const, text: formatters.formatUser(user) }],
+        };
+      },
+    },
+    {
+      name: 'search_users',
+      description: 'Search GitHub users and organizations by keywords, with sorting by followers, repositories, or join date.',
+      inputSchema: z.object({
+        query: z.string().describe('Search keywords or GitHub search qualifiers'),
+        sort: z.enum(['followers', 'repositories', 'joined']).optional().describe('Sort field'),
+        order: z.enum(['desc', 'asc']).optional().describe('Sort order'),
+        per_page: z.number().int().min(1).max(100).optional(),
+        page: z.number().int().min(1).optional(),
+      }),
+      async handler(args: {
+        query: string;
+        sort?: 'followers' | 'repositories' | 'joined';
+        order?: 'desc' | 'asc';
+        per_page?: number;
+        page?: number;
+      }) {
+        const result = await client.searchUsers(args);
+        return {
+          content: [{ type: 'text' as const, text: formatters.formatUsers(result) }],
+        };
+      },
+    },
+    {
+      name: 'get_repository_releases',
+      description: 'List recent releases of a GitHub repository, including tag names, release notes, and prerelease flags.',
+      inputSchema: z.object({
+        owner: z.string().describe('Repository owner'),
+        repo: z.string().describe('Repository name'),
+        per_page: z.number().int().min(1).max(100).optional().describe('Number of releases to return'),
+      }),
+      async handler(args: { owner: string; repo: string; per_page?: number }) {
+        const releases = await client.getRepositoryReleases(args.owner, args.repo, args.per_page);
+        return {
+          content: [{ type: 'text' as const, text: formatters.formatReleases(releases) }],
         };
       },
     },

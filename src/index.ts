@@ -6,9 +6,9 @@ import { GitHubClient } from './github.js';
 import { createTools } from './tools.js';
 import { Logger } from './logger.js';
 
-const packageVersion = '1.1.0';
+const packageVersion = '2.0.0';
 
-async function main() {
+export async function main() {
   const config = loadConfig();
   const logger = new Logger(config.logLevel);
 
@@ -39,7 +39,14 @@ async function main() {
   logger.info('MCP server connected and ready', { toolCount: tools.length });
 }
 
-main().catch((error) => {
-  console.error('Fatal error:', error);
-  process.exit(1);
-});
+if (process.argv.length > 2) {
+  import('./cli.js').catch((error) => {
+    console.error('Failed to load CLI:', error);
+    process.exit(1);
+  });
+} else {
+  main().catch((error) => {
+    console.error('Fatal error:', error);
+    process.exit(1);
+  });
+}

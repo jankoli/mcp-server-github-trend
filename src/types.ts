@@ -67,6 +67,35 @@ export interface RateLimitInfo {
   used: number;
 }
 
+export interface User {
+  login: string;
+  id: number;
+  avatar_url: string;
+  html_url: string;
+  type: string;
+  name?: string;
+  company?: string;
+  blog?: string;
+  location?: string;
+  bio?: string;
+  public_repos: number;
+  followers: number;
+  following: number;
+  created_at: string;
+}
+
+export interface Release {
+  id: number;
+  tag_name: string;
+  name: string | null;
+  body: string | null;
+  html_url: string;
+  published_at: string;
+  draft: boolean;
+  prerelease: boolean;
+  author: { login: string };
+}
+
 export interface McpToolDefinition<TInput = unknown, TOutput = unknown> {
   name: string;
   description: string;

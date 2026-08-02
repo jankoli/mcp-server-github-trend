@@ -1,134 +1,148 @@
+<div align="center">
+
 # mcp-server-github-trend
 
-<p align="center">
-  <strong>为 AI 助手打造的 GitHub 开源情报中枢</strong><br/>
-  在 Claude、Cursor、VS Code、TRAE 等支持 MCP 的客户端中，直接查询趋势仓库、分析项目语言构成、追踪贡献者生态。
-</p>
+**Production-ready MCP server and CLI for GitHub open-source intelligence**
 
-<p align="center">
-  <a href="https://github.com/jankoli/mcp-server-github-trend/actions/workflows/ci.yml"><img src="https://github.com/jankoli/mcp-server-github-trend/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://www.npmjs.com/package/mcp-server-github-trend"><img src="https://img.shields.io/npm/v/mcp-server-github-trend.svg" alt="npm version" /></a>
-  <img src="https://img.shields.io/badge/node-%3E%3D18.0.0-blue" alt="Node.js >= 18" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License: MIT" /></a>
-</p>
+Discover trends, analyze repository health, compare projects, and search users — directly inside Claude, Cursor, VS Code, TRAE, or your terminal.
 
----
+[![CI](https://github.com/jankoli/mcp-server-github-trend/actions/workflows/ci.yml/badge.svg)](https://github.com/jankoli/mcp-server-github-trend/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/mcp-server-github-trend.svg)](https://www.npmjs.com/package/mcp-server-github-trend)
+[![Node.js >= 18](https://img.shields.io/badge/node-%3E%3D18.0.0-blue)](https://nodejs.org/)
+[![Docker](https://img.shields.io/badge/docker-supported-blue)](https://hub.docker.com/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-## 目录
-
-- [为什么需要它](#为什么需要它)
-- [核心能力](#核心能力)
-- [架构设计](#架构设计)
-- [快速开始](#快速开始)
-- [客户端配置](#客户端配置)
-- [使用示例](#使用示例)
-- [环境变量](#环境变量)
-- [开发与测试](#开发与测试)
-- [参与贡献](#参与贡献)
-- [许可证](#许可证)
+</div>
 
 ---
 
-## 为什么需要它
+## Table of Contents
 
-GitHub 官方于 2022 年下线了 Trending 页面，但开发者对高质量开源情报的需求并未减少。无论是选型技术栈、追踪竞品动态，还是寻找可贡献的项目，都需要在仓库、语言、贡献者、Issue 之间做交叉分析。
-
-这个 MCP Server 把 GitHub REST API 封装成 9 个语义清晰的工具，让 AI 助手能够：
-
-- 在对话中直接搜索和读取仓库信息，无需切换浏览器标签
-- 通过时间窗口发现近期崛起的新项目
-- 分析仓库语言构成与核心贡献者，辅助技术决策
-- 查询 Issue 分布，识别社区活跃度和待解决问题
-
-所有调用都经过统一的缓存、重试与限流处理，在免费额度内也能保持稳定响应。
-
----
-
-## 核心能力
-
-| 工具 | 能力 | 典型场景 |
-|------|------|----------|
-| `search_repositories` | 关键词搜索仓库，支持语言、排序、分页 | "找一下 Rust 写的 MCP Server" |
-| `get_repository` | 获取仓库完整元数据 | "modelcontextprotocol/servers 有多少 star" |
-| `get_readme` | 读取 README 原文 | "看一下这个项目的使用说明" |
-| `get_user_repositories` | 列出用户/组织的最新仓库 | "google 最近开源了什么" |
-| `get_trending_repositories` | 发现近期高星新仓库 | "本周 TypeScript 领域的热门新项目" |
-| `get_repository_languages` | 分析仓库语言占比 | "这个项目主要用什么语言写的" |
-| `get_repository_contributors` | 查看核心贡献者 | "谁在主导这个项目" |
-| `search_issues` | 搜索 Issue 和 PR | "找 React 生态里的 good first issue" |
-| `get_rate_limit` | 查询当前 API 配额 | "还剩多少请求额度" |
+- [Why this project](#why-this-project)
+- [What it does](#what-it-does)
+- [Architecture](#architecture)
+- [Quick start](#quick-start)
+- [MCP client configuration](#mcp-client-configuration)
+- [CLI reference](#cli-reference)
+- [Tool matrix](#tool-matrix)
+- [Environment variables](#environment-variables)
+- [Docker](#docker)
+- [Development](#development)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [License](#license)
 
 ---
 
-## 架构设计
+## Why this project
 
+GitHub retired its native Trending page in 2022, but the need for high-quality open-source intelligence keeps growing. Engineers, researchers, and product teams still need to:
+
+- Spot rising repositories in a specific language or ecosystem
+- Compare multiple candidates before adopting a dependency
+- Understand the health and maintenance risk of a project
+- Identify active contributors and relevant issues
+- Track releases and community momentum
+
+This project turns those workflows into a single MCP server and CLI. Instead of switching between browser tabs, API explorers, and scripts, you can ask your AI assistant or run a terminal command and get structured, actionable answers.
+
+---
+
+## What it does
+
+- **15 MCP tools** covering repositories, users, issues, releases, languages, contributors, rate limits, health scoring, comparison, and aggregated trending reports
+- **Built-in CLI** for scripts, CI pipelines, and quick terminal lookups
+- **Smart caching and retry** to stay within GitHub rate limits while keeping responses fast
+- **Health scoring model** that combines popularity, maintenance, community, quality, and documentation signals
+- **Docker support** for containerized or self-hosted deployments
+- **Zero-config defaults** with full override through environment variables
+
+---
+
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph Clients
+        A[Claude / Cursor / VS Code / TRAE]
+        B[Terminal CLI]
+    end
+
+    subgraph Server["mcp-server-github-trend"]
+        C[Tool Registry<br/>15 MCP tools]
+        D[Analytics Engine]
+        E[CLI Parser]
+        F[GitHub Client]
+        G[In-Memory TTL Cache]
+        H[Structured Logger]
+        I[Config Loader]
+    end
+
+    J[GitHub REST API]
+
+    A -->|stdio| C
+    B -->|argv| E
+    C --> D
+    C --> F
+    E --> F
+    F --> G
+    F --> H
+    F --> I
+    F -->|HTTPS| J
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                      MCP Client                             │
-│         Claude / Cursor / VS Code / TRAE                    │
-└───────────────────────┬─────────────────────────────────────┘
-                        │ stdio
-┌───────────────────────▼─────────────────────────────────────┐
-│                 mcp-server-github-trend                     │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────────┐  │
-│  │   Config     │  │   Logger     │  │   Tool Registry  │  │
-│  │  loadConfig  │  │ structured   │  │  9 MCP tools     │  │
-│  └──────────────┘  └──────────────┘  └──────────────────┘  │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────────┐  │
-│  │  In-Memory   │  │ GitHubClient │  │   Retry + Abort  │  │
-│  │  TTL Cache   │  │ REST client  │  │  exponential     │  │
-│  └──────────────┘  └──────────────┘  └──────────────────┘  │
-└───────────────────────┬─────────────────────────────────────┘
-                        │ HTTPS
-┌───────────────────────▼─────────────────────────────────────┐
-│                     GitHub REST API                         │
-└─────────────────────────────────────────────────────────────┘
-```
 
-设计要点：
+Design principles:
 
-- **工具即接口**：每个工具都是独立的 Zod Schema + Handler，类型安全且便于扩展
-- **智能缓存**：热点数据（仓库信息、语言占比）默认缓存 60 秒，降低 API 调用次数
-- **弹性重试**：对 429 / 5xx 错误自动进行指数退避重试，最大 3 次
-- **可配置**：通过环境变量控制超时、重试、缓存、日志级别，无需改代码
-- **请求熔断**：内置 AbortController 超时控制，避免单次调用拖垮整个会话
+- **Tool-first**: each capability is a strongly-typed Zod schema plus handler, easy to extend
+- **Resilient**: exponential backoff for transient errors, AbortController timeouts, and configurable retry limits
+- **Efficient**: TTL cache reduces repeated API calls; cache key design keeps data fresh without over-fetching
+- **Observable**: structured JSON logs to stderr, with levels from silent to debug
+- **Portable**: single Node.js binary, Docker image, or `npx` invocation
 
 ---
 
-## 快速开始
+## Quick start
 
-### 方式一：npx 直接运行（推荐）
-
-无需安装，配置客户端时直接使用：
+### MCP server via npx
 
 ```bash
 npx -y mcp-server-github-trend
 ```
 
-### 方式二：全局安装
+### CLI via npx
 
 ```bash
-npm install -g mcp-server-github-trend
-mcp-server-github-trend
+# Search repositories
+npx -y mcp-server-github-trend search "mcp server" --language typescript --limit 5
+
+# Repository health
+npx -y mcp-server-github-trend health modelcontextprotocol/servers
+
+# Trending report
+npx -y mcp-server-github-trend trend --language python --since weekly
+
+# Compare projects
+npx -y mcp-server-github-trend compare facebook/react vuejs/vue angular/angular
 ```
 
-### 方式三：本地开发
+### Local development
 
 ```bash
 git clone https://github.com/jankoli/mcp-server-github-trend.git
 cd mcp-server-github-trend
 npm install
 npm run build
-npm start
+npm start        # MCP server
+node dist/index.js --help  # CLI help
 ```
 
 ---
 
-## 客户端配置
+## MCP client configuration
 
 ### Claude Desktop
 
-编辑 `~/Library/Application Support/Claude/claude_desktop_config.json`：
+Edit `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 ```json
 {
@@ -146,7 +160,7 @@ npm start
 
 ### VS Code
 
-在项目 `.vscode/mcp.json` 中添加：
+Add to `.vscode/mcp.json`:
 
 ```json
 {
@@ -166,7 +180,7 @@ npm start
 
 ### Cursor
 
-在 Cursor 设置 > MCP 中添加：
+In Cursor settings under MCP, add:
 
 ```json
 {
@@ -184,81 +198,173 @@ npm start
 
 ### TRAE
 
-在 TRAE 的 MCP 配置面板中新增 server，命令填写：
+Add a new MCP server with command:
 
 ```bash
 npx -y mcp-server-github-trend
 ```
 
-并在环境变量中填入 `GITHUB_TOKEN`。
+and set `GITHUB_TOKEN` in the environment variables panel.
 
 ---
 
-## 使用示例
+## CLI reference
 
-配置完成后，你可以在 AI 助手中直接提问：
+```text
+Usage:
+  mcp-server-github-trend <command> [options]
 
-- "最近一周 TypeScript 领域有哪些热门新仓库？"
-- "帮我搜索 MCP 相关的开源项目，按 star 数排序。"
-- "看看 modelcontextprotocol/servers 这个仓库的 README。"
-- "列出 google 组织最近更新的仓库。"
-- "分析一下 facebook/react 的语言构成和主要贡献者。"
-- "在 Python 项目里找一些有 'good first issue' 标签的开放 Issue。"
-- "查询一下当前 GitHub API 还剩多少请求额度。"
+Commands:
+  search <query>              Search repositories
+  repo <owner/repo>           Get repository metadata
+  readme <owner/repo>         Fetch README content
+  trend [--since]             Trending repositories report
+  health <owner/repo>         Repository health analysis
+  compare <owner/repo>...     Compare repositories
+  languages <owner/repo>      Language breakdown
+  contributors <owner/repo>   Top contributors
+  issues <query>              Search issues
+  user <username>             User profile
+  users <query>               Search users
+  releases <owner/repo>       List releases
+  rate-limit                  Show API rate limit
+  serve                       Run MCP server (default when no command)
 
----
-
-## 环境变量
-
-| 变量 | 默认值 | 说明 |
-|------|--------|------|
-| `GITHUB_TOKEN` | — | Personal Access Token，建议配置以提升限额 |
-| `GITHUB_API_BASE_URL` | `https://api.github.com` | GitHub API 基础地址，支持 GHES 等私有部署 |
-| `GITHUB_REQUEST_TIMEOUT_MS` | `30000` | 单次请求超时时间 |
-| `GITHUB_MAX_RETRIES` | `3` | 失败重试次数 |
-| `GITHUB_RETRY_DELAY_MS` | `1000` | 重试初始间隔，按指数退避增长 |
-| `GITHUB_CACHE_ENABLED` | `true` | 是否启用内存缓存 |
-| `GITHUB_CACHE_TTL_MS` | `60000` | 缓存有效时间 |
-| `LOG_LEVEL` | `info` | 日志级别：`silent/error/warn/info/debug` |
-
-Token 只需要读取公开仓库的权限。如果使用 `public_repo` scope，也能满足需求；不配置 scope 的 classic token 同样可用。
-
----
-
-## 开发与测试
-
-```bash
-# 安装依赖
-npm install
-
-# 类型检查
-npm run lint
-
-# 编译
-npm run build
-
-# 运行单元测试
-npm test
-
-# 运行冒烟测试（需要编译后的 dist）
-npm run smoke
+Options:
+  --json                      Output raw JSON
+  --language <lang>           Filter by programming language
+  --since <daily|weekly|monthly>  Trending window
+  --limit <n>                 Limit results (1-100)
+  --state <open|closed|all>   Issue state filter
+  --sort <field>              Sort field
+  --help                      Show help
 ```
 
-测试覆盖配置加载、缓存 TTL、格式化输出等核心模块。CI 会在 Node.js 18、20、22 三个版本上自动运行完整流程。
+Example session:
+
+```bash
+# Find promising Rust projects from the last week
+npx -y mcp-server-github-trend trend --language rust --since weekly --limit 10
+
+# Get a health report before adopting a dependency
+npx -y mcp-server-github-trend health lodash/lodash
+
+# Compare two state-management libraries
+npx -y mcp-server-github-trend compare reduxjs/redux pmndrs/zustand
+```
 
 ---
 
-## 参与贡献
+## Tool matrix
 
-欢迎提交 Issue 和 PR。在新增工具前，建议先阅读 `src/tools.ts` 中的现有实现，并遵循以下约定：
-
-1. 所有工具输入必须使用 Zod 定义 Schema 和类型
-2. GitHub API 调用统一通过 `GitHubClient`，避免直接 fetch
-3. 新增格式化逻辑放入 `src/formatters.ts`
-4. 补充对应的单元测试
+| Tool | What it returns | Typical question |
+|------|-----------------|------------------|
+| `search_repositories` | Ranked list of repositories | "Find MCP servers written in Rust" |
+| `get_repository` | Full repository metadata | "How many stars does X have?" |
+| `get_readme` | Raw README markdown | "Show me the usage docs" |
+| `get_user_repositories` | Latest repos from a user/org | "What has Google open-sourced lately?" |
+| `get_trending_repositories` | Recently created popular repos | "Top new TypeScript projects this week" |
+| `get_repository_languages` | Language breakdown by bytes | "What languages is this project mostly using?" |
+| `get_repository_contributors` | Core contributors | "Who maintains this?" |
+| `search_issues` | Issues and pull requests | "Find good first issues in Python" |
+| `get_rate_limit` | Current API quota | "How many requests do I have left?" |
+| `get_repository_health` | 0-100 health score with breakdown | "Is this project healthy?" |
+| `compare_repositories` | Side-by-side comparison | "Which library should I choose?" |
+| `get_trending_report` | Aggregated language and topic report | "What is trending in the Go ecosystem?" |
+| `get_user_profile` | User or org profile | "Tell me about this maintainer" |
+| `search_users` | Users or organizations | "Find active Rust maintainers" |
+| `get_repository_releases` | Recent releases | "What changed in the last release?" |
 
 ---
 
-## 许可证
+## Environment variables
 
-MIT License. 详见 [LICENSE](./LICENSE)。
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `GITHUB_TOKEN` | — | Personal Access Token; recommended for higher rate limits |
+| `GITHUB_API_BASE_URL` | `https://api.github.com` | Base URL, supports GHES or proxies |
+| `GITHUB_REQUEST_TIMEOUT_MS` | `30000` | Request timeout in milliseconds |
+| `GITHUB_MAX_RETRIES` | `3` | Retries for transient failures |
+| `GITHUB_RETRY_DELAY_MS` | `1000` | Initial retry delay, exponential backoff |
+| `GITHUB_CACHE_ENABLED` | `true` | Enable in-memory caching |
+| `GITHUB_CACHE_TTL_MS` | `60000` | Cache TTL in milliseconds |
+| `LOG_LEVEL` | `info` | `silent`, `error`, `warn`, `info`, or `debug` |
+
+A classic PAT with `public_repo` scope is sufficient. If you only read public data, an unscoped classic token also works, though rate limits are lower.
+
+---
+
+## Docker
+
+Build and run locally:
+
+```bash
+docker build -t mcp-server-github-trend .
+docker run -e GITHUB_TOKEN=$GITHUB_TOKEN -i mcp-server-github-trend
+```
+
+Or use Docker Compose:
+
+```bash
+export GITHUB_TOKEN=ghp_xxxxxxxxxxxx
+docker compose up
+```
+
+---
+
+## Development
+
+```bash
+# Install dependencies
+npm install
+
+# Type check
+npm run lint
+
+# Build
+npm run build
+
+# Run tests
+npm test
+
+# Run smoke test against real GitHub API
+npm run smoke
+
+# Run CLI locally
+node dist/index.js repo modelcontextprotocol/servers
+```
+
+CI runs lint, build, tests, and smoke on Node.js 18, 20, and 22. The release workflow publishes to npm automatically when a GitHub release is published.
+
+---
+
+## Roadmap
+
+- [x] Core MCP tools and CLI
+- [x] Repository health scoring and comparison
+- [x] Trending aggregation and user search
+- [x] Docker and automated npm publishing
+- [ ] Optional persistent disk cache
+- [ ] GitHub GraphQL backend for richer queries
+- [ ] GitHub App authentication support
+- [ ] Webhook-based trend alerts
+
+---
+
+## Contributing
+
+Contributions are welcome. Please see [CONTRIBUTING.md](./CONTRIBUTING.md) for the development workflow and conventions.
+
+Quick checklist for new tools:
+
+1. Add data fetching in `src/github.ts`
+2. Add formatting in `src/formatters.ts`
+3. Register the tool in `src/tools.ts` with a Zod schema
+4. Add analytics logic in `src/analytics.ts` if needed
+5. Add tests and update the README tool matrix
+
+---
+
+## License
+
+MIT License. See [LICENSE](./LICENSE) for details.
