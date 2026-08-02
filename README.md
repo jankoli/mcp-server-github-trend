@@ -1,16 +1,27 @@
 <div align="center">
 
-# mcp-server-github-trend
+<pre>
+  ███╗   ███╗  ██████╗██████╗     ███████╗███████╗██████╗ ██╗   ██╗███████╗██████╗
+  ████╗ ████║ ██╔════╝██╔══██╗    ██╔════╝██╔════╝██╔══██╗██║   ██║██╔════╝██╔══██╗
+  ██╔████╔██║ ██║     ██████╔╝    ███████╗█████╗  ██████╔╝██║   ██║█████╗  ██║  ██║
+  ██║╚██╔╝██║ ██║     ██╔═══╝     ╚════██║██╔══╝  ██╔══██╗╚██╗ ██╔╝██╔══╝  ██║  ██║
+  ██║ ╚═╝ ██║ ╚██████╗██║         ███████║███████╗██║  ██║ ╚████╔╝ ███████╗██████╔╝
+  ╚═╝     ╚═╝  ╚═════╝╚═╝         ╚══════╝╚══════╝╚═╝  ╚═╝  ╚═══╝  ╚══════╝╚═════╝
 
-**Production-ready MCP server and CLI for GitHub open-source intelligence**
+      GitHub Open-Source Intelligence for AI Assistants and Terminals
+</pre>
 
-Discover trends, analyze repository health, compare projects, and search users — directly inside Claude, Cursor, VS Code, TRAE, or your terminal.
+**Production-grade MCP server, CLI, and analytics toolkit for discovering and evaluating GitHub repositories.**
+
+Discover trends, score repository health, compare projects, and surface actionable open-source intelligence — without leaving your editor or terminal.
 
 [![CI](https://github.com/jankoli/mcp-server-github-trend/actions/workflows/ci.yml/badge.svg)](https://github.com/jankoli/mcp-server-github-trend/actions/workflows/ci.yml)
+[![Release](https://github.com/jankoli/mcp-server-github-trend/actions/workflows/release.yml/badge.svg)](https://github.com/jankoli/mcp-server-github-trend/actions/workflows/release.yml)
 [![npm version](https://img.shields.io/npm/v/mcp-server-github-trend.svg)](https://www.npmjs.com/package/mcp-server-github-trend)
 [![Node.js >= 18](https://img.shields.io/badge/node-%3E%3D18.0.0-blue)](https://nodejs.org/)
 [![Docker](https://img.shields.io/badge/docker-supported-blue)](https://hub.docker.com/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Coverage](https://img.shields.io/badge/coverage-27%20tests-blue)](tests/)
 
 </div>
 
@@ -20,11 +31,14 @@ Discover trends, analyze repository health, compare projects, and search users �
 
 - [Why this project](#why-this-project)
 - [What it does](#what-it-does)
+- [Real-world use cases](#real-world-use-cases)
 - [Architecture](#architecture)
 - [Quick start](#quick-start)
 - [MCP client configuration](#mcp-client-configuration)
 - [CLI reference](#cli-reference)
 - [Tool matrix](#tool-matrix)
+- [Reliability and performance](#reliability-and-performance)
+- [Security](#security)
 - [Environment variables](#environment-variables)
 - [Docker](#docker)
 - [Development](#development)
@@ -36,26 +50,42 @@ Discover trends, analyze repository health, compare projects, and search users �
 
 ## Why this project
 
-GitHub retired its native Trending page in 2022, but the need for high-quality open-source intelligence keeps growing. Engineers, researchers, and product teams still need to:
+GitHub retired its native Trending page in 2022, but the demand for high-quality open-source intelligence has only grown. Engineers, researchers, and product teams still need to answer questions like:
 
-- Spot rising repositories in a specific language or ecosystem
-- Compare multiple candidates before adopting a dependency
-- Understand the health and maintenance risk of a project
-- Identify active contributors and relevant issues
-- Track releases and community momentum
+- Which repositories are gaining momentum in a specific language or ecosystem?
+- How healthy is a dependency before we adopt it?
+- Who are the active maintainers, and how responsive is the community?
+- What are the most relevant issues, releases, or discussion topics right now?
+- How does one library compare to another across popularity, maintenance, and quality?
 
-This project turns those workflows into a single MCP server and CLI. Instead of switching between browser tabs, API explorers, and scripts, you can ask your AI assistant or run a terminal command and get structured, actionable answers.
+Existing solutions tend to fall into two camps: static lists that go stale quickly, or raw API clients that require you to write glue code for every query. This project sits in the middle — a structured, reusable layer that turns GitHub data into answers you can act on.
 
 ---
 
 ## What it does
 
-- **15 MCP tools** covering repositories, users, issues, releases, languages, contributors, rate limits, health scoring, comparison, and aggregated trending reports
-- **Built-in CLI** for scripts, CI pipelines, and quick terminal lookups
-- **Smart caching and retry** to stay within GitHub rate limits while keeping responses fast
-- **Health scoring model** that combines popularity, maintenance, community, quality, and documentation signals
-- **Docker support** for containerized or self-hosted deployments
-- **Zero-config defaults** with full override through environment variables
+- **15 MCP tools** for repositories, users, issues, releases, languages, contributors, rate limits, health scoring, comparison, and aggregated trending reports.
+- **Standalone CLI** for scripts, CI pipelines, and quick terminal lookups.
+- **Repository health scoring** that combines popularity, maintenance, community, quality, and documentation signals into a single 0-100 score with a grade.
+- **Side-by-side repository comparison** with composite ranking and dimension breakdowns.
+- **Trending aggregation** that surfaces language distribution, topic clusters, and momentum signals from recently created popular repositories.
+- **Smart caching and retry logic** to stay within GitHub rate limits while keeping responses fast.
+- **Docker support** for containerized, self-hosted, or ephemeral deployments.
+- **Zero-config defaults** with full override through environment variables.
+
+---
+
+## Real-world use cases
+
+| Scenario | What to ask or run |
+|----------|-------------------|
+| Evaluate a dependency before adoption | `health owner/repo` or "Score the health of facebook/react" |
+| Find rising projects in an ecosystem | `trend --language rust --since weekly --limit 20` |
+| Compare competing libraries | `compare reduxjs/redux pmndrs/zustand` |
+| Identify good first issues | `search "good first issue" --language python --state open` |
+| Research a maintainer | `user username` or "What has this user open-sourced recently?" |
+| Track release activity | `releases owner/repo` |
+| Monitor API quota | `rate-limit` |
 
 ---
 
@@ -66,38 +96,40 @@ flowchart TB
     subgraph Clients
         A[Claude / Cursor / VS Code / TRAE]
         B[Terminal CLI]
+        C[CI pipeline or cron job]
     end
 
     subgraph Server["mcp-server-github-trend"]
-        C[Tool Registry<br/>15 MCP tools]
-        D[Analytics Engine]
-        E[CLI Parser]
-        F[GitHub Client]
-        G[In-Memory TTL Cache]
-        H[Structured Logger]
-        I[Config Loader]
+        D[Tool Registry<br/>15 typed MCP tools]
+        E[Analytics Engine]
+        F[CLI Parser]
+        G[GitHub Client]
+        H[In-Memory TTL Cache]
+        I[Structured Logger]
+        J[Config Loader]
     end
 
-    J[GitHub REST API]
+    K[GitHub REST API]
 
-    A -->|stdio| C
-    B -->|argv| E
-    C --> D
-    C --> F
-    E --> F
+    A -->|stdio| D
+    B -->|argv| F
+    C -->|argv| F
+    D --> E
+    D --> G
     F --> G
-    F --> H
-    F --> I
-    F -->|HTTPS| J
+    G --> H
+    G --> I
+    G --> J
+    G -->|HTTPS| K
 ```
 
 Design principles:
 
-- **Tool-first**: each capability is a strongly-typed Zod schema plus handler, easy to extend
-- **Resilient**: exponential backoff for transient errors, AbortController timeouts, and configurable retry limits
-- **Efficient**: TTL cache reduces repeated API calls; cache key design keeps data fresh without over-fetching
-- **Observable**: structured JSON logs to stderr, with levels from silent to debug
-- **Portable**: single Node.js binary, Docker image, or `npx` invocation
+- **Tool-first**: every capability is a strongly-typed Zod schema plus a focused handler, which makes extending the server straightforward.
+- **Resilient**: exponential backoff for transient errors, AbortController timeouts, and configurable retry limits.
+- **Efficient**: TTL cache reduces repeated API calls; cache keys are scoped by endpoint and parameters so data stays fresh without over-fetching.
+- **Observable**: structured JSON logs to stderr, with levels from silent to debug.
+- **Portable**: runs as a single Node.js binary, a Docker image, or an `npx` invocation.
 
 ---
 
@@ -115,7 +147,7 @@ npx -y mcp-server-github-trend
 # Search repositories
 npx -y mcp-server-github-trend search "mcp server" --language typescript --limit 5
 
-# Repository health
+# Repository health analysis
 npx -y mcp-server-github-trend health modelcontextprotocol/servers
 
 # Trending report
@@ -132,7 +164,7 @@ git clone https://github.com/jankoli/mcp-server-github-trend.git
 cd mcp-server-github-trend
 npm install
 npm run build
-npm start        # MCP server
+npm start                  # MCP server
 node dist/index.js --help  # CLI help
 ```
 
@@ -262,7 +294,7 @@ npx -y mcp-server-github-trend compare reduxjs/redux pmndrs/zustand
 | `search_repositories` | Ranked list of repositories | "Find MCP servers written in Rust" |
 | `get_repository` | Full repository metadata | "How many stars does X have?" |
 | `get_readme` | Raw README markdown | "Show me the usage docs" |
-| `get_user_repositories` | Latest repos from a user/org | "What has Google open-sourced lately?" |
+| `get_user_repositories` | Latest repos from a user or org | "What has Google open-sourced lately?" |
 | `get_trending_repositories` | Recently created popular repos | "Top new TypeScript projects this week" |
 | `get_repository_languages` | Language breakdown by bytes | "What languages is this project mostly using?" |
 | `get_repository_contributors` | Core contributors | "Who maintains this?" |
@@ -274,6 +306,27 @@ npx -y mcp-server-github-trend compare reduxjs/redux pmndrs/zustand
 | `get_user_profile` | User or org profile | "Tell me about this maintainer" |
 | `search_users` | Users or organizations | "Find active Rust maintainers" |
 | `get_repository_releases` | Recent releases | "What changed in the last release?" |
+
+---
+
+## Reliability and performance
+
+The server is designed to operate within GitHub's rate limits and recover from transient failures:
+
+- **Caching**: in-memory TTL cache (default 60 seconds) reduces repeated calls for the same endpoint and parameters.
+- **Retry logic**: exponential backoff with jitter handles intermittent network or API errors.
+- **Timeouts**: every request is wrapped in an `AbortController` with a configurable timeout.
+- **Rate-limit awareness**: `get_rate_limit` lets you monitor remaining quota; the client logs quota status in debug mode.
+- **Minimal footprint**: the production Docker image is built from Node.js 22 Alpine; the package has no runtime dependencies beyond the MCP SDK and Zod.
+
+---
+
+## Security
+
+- The server only reads public GitHub data by default. A Classic PAT with `public_repo` scope is sufficient for full functionality.
+- Tokens are loaded from environment variables and are never logged or written to disk.
+- All GitHub API communication happens over HTTPS.
+- For CI or shared environments, use short-lived tokens with the minimum required scope and rotate them regularly.
 
 ---
 
