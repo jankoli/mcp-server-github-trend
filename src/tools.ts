@@ -1,111 +1,182 @@
 import { z } from 'zod/v4';
-import * as github from './github.js';
+import type { GitHubClient } from './github.js';
+import * as formatters from './formatters.js';
 
-function formatRepo(repo: github.Repository, detailed = false): string {
-  const lines = [
-    `📦 ${repo.full_name}`,
-    `⭐ Stars: ${repo.stargazers_count} | 🍴 Forks: ${repo.forks_count} | 🐛 Open issues: ${repo.open_issues_count}`,
-    `🔗 ${repo.html_url}`,
+export function createTools(client: GitHubClient) {
+  return [
+    {
+      name: 'search_repositories',
+      description:
+        'Search GitHub repositories by keywords with optional language, sort, pagination and ordering filters. Returns a ranked list of matching repositories with star/fork/issue counts.',
+      inputSchema: z.object({
+        query: z.string().describe('Search keywords or GitHub search qualifiers'),
+        language: z.string().optional().describe('Filter by programming language, e.g. typescript, python, rust'),
+        sort: z.enum(['stars', 'updated', 'forks']).optional().describe('Sort field'),
+        order: z.enum(['desc', 'asc']).optional().describe('Sort order'),
+        per_page: z.number().int().min(1).max(100).optional().describe('Number of results per page (1-100)'),
+        page: z.number().int().min(1).optional().describe('Page number for pagination'),
+      }),
+      async handler(args: {
+        query: string;
+        language?: string;
+        sort?: 'stars' | 'updated' | 'forks';
+        order?: 'desc' | 'asc';
+        per_page?: number;
+        page?: number;
+      }) {
+        const result = await client.searchRepositories(args);
+        const items = result.items.map((repo) => formatters.formatRepo(repo)).join('\n\n');
+        return {
+          content: [
+            {
+              type: 'text' as const,
+              text: `Found ${result.total_count} repositories:\n\n${items}`,
+            },
+          ],
+        };
+      },
+    },
+    {
+      name: 'get_repository',
+      description: 'Get comprehensive metadata for a single GitHub repository, including description, star/fork counts, language, topics, license and timestamps.',
+      inputSchema: z.object({
+        owner: z.string().describe('Repository owner (user or organization)'),
+        repo: z.string().describe('Repository name'),
+      }),
+      async handler(args: { owner: string; repo: string }) {
+        const repo = await client.getRepository(args.owner, args.repo);
+        return {
+          content: [{ type: 'text' as const, text: formatters.formatRepo(repo, true) }],
+        };
+      },
+    },
+    {
+      name: 'get_readme',
+      description: 'Fetch the raw README content of a GitHub repository in Markdown format.',
+      inputSchema: z.object({
+        owner: z.string().describe('Repository owner'),
+        repo: z.string().describe('Repository name'),
+      }),
+      async handler(args: { owner: string; repo: string }) {
+        const content = await client.getReadme(args.owner, args.repo);
+        return {
+          content: [{ type: 'text' as const, text: content }],
+        };
+      },
+    },
+    {
+      name: 'get_user_repositories',
+      description: 'List public repositories owned by a GitHub user or organization, sorted by most recently updated.',
+      inputSchema: z.object({
+        username: z.string().describe('GitHub username or organization name'),
+        per_page: z.number().int().min(1).max(100).optional().describe('Number of results per page (1-100)'),
+        page: z.number().int().min(1).optional().describe('Page number for pagination'),
+      }),
+      async handler(args: { username: string; per_page?: number; page?: number }) {
+        const repos = await client.getUserRepositories(args.username, args.per_page, args.page);
+        const items = repos.map((repo) => formatters.formatRepo(repo)).join('\n\n');
+        return {
+          content: [{ type: 'text' as const, text: `Found ${repos.length} repositories:\n\n${items}` }],
+        };
+      },
+    },
+    {
+      name: 'get_trending_repositories',
+      description:
+        'Discover recently created popular repositories on GitHub. The official GitHub Trending tab was discontinued in 2022; this tool uses the GitHub Search API with creation-date qualifiers to surface the fastest-growing new repositories.',
+      inputSchema: z.object({
+        language: z.string().optional().describe('Filter by programming language'),
+        since: z.enum(['daily', 'weekly', 'monthly']).optional().describe('Time window for "recently created"'),
+        per_page: z.number().int().min(1).max(100).optional().describe('Number of results per page (1-100)'),
+        page: z.number().int().min(1).optional().describe('Page number for pagination'),
+      }),
+      async handler(args: {
+        language?: string;
+        since?: 'daily' | 'weekly' | 'monthly';
+        per_page?: number;
+        page?: number;
+      }) {
+        const result = await client.getTrendingRepositories(args);
+        const items = result.items.map((repo) => formatters.formatRepo(repo)).join('\n\n');
+        return {
+          content: [
+            {
+              type: 'text' as const,
+              text: `Found ${result.total_count} trending repositories:\n\n${items}`,
+            },
+          ],
+        };
+      },
+    },
+    {
+      name: 'get_repository_languages',
+      description: 'Get the language composition of a repository as percentages and byte counts.',
+      inputSchema: z.object({
+        owner: z.string().describe('Repository owner'),
+        repo: z.string().describe('Repository name'),
+      }),
+      async handler(args: { owner: string; repo: string }) {
+        const languages = await client.getRepositoryLanguages(args.owner, args.repo);
+        return {
+          content: [{ type: 'text' as const, text: formatters.formatLanguageBreakdown(languages) }],
+        };
+      },
+    },
+    {
+      name: 'get_repository_contributors',
+      description: 'List the top contributors of a repository with their contribution counts.',
+      inputSchema: z.object({
+        owner: z.string().describe('Repository owner'),
+        repo: z.string().describe('Repository name'),
+        per_page: z.number().int().min(1).max(100).optional().describe('Number of contributors to return (1-100)'),
+      }),
+      async handler(args: { owner: string; repo: string; per_page?: number }) {
+        const contributors = await client.getRepositoryContributors(args.owner, args.repo, args.per_page);
+        return {
+          content: [{ type: 'text' as const, text: formatters.formatContributors(contributors) }],
+        };
+      },
+    },
+    {
+      name: 'search_issues',
+      description:
+        'Search issues and pull requests across GitHub. Useful for finding popular feature requests, bugs, or good first issues in a language or ecosystem.',
+      inputSchema: z.object({
+        query: z.string().describe('Search keywords or GitHub search qualifiers'),
+        language: z.string().optional().describe('Filter by programming language'),
+        state: z.enum(['open', 'closed', 'all']).optional().describe('Issue state filter'),
+        sort: z.enum(['created', 'updated', 'comments']).optional().describe('Sort field'),
+        order: z.enum(['desc', 'asc']).optional().describe('Sort order'),
+        per_page: z.number().int().min(1).max(100).optional().describe('Number of results per page (1-100)'),
+        page: z.number().int().min(1).optional().describe('Page number for pagination'),
+      }),
+      async handler(args: {
+        query: string;
+        language?: string;
+        state?: 'open' | 'closed' | 'all';
+        sort?: 'created' | 'updated' | 'comments';
+        order?: 'desc' | 'asc';
+        per_page?: number;
+        page?: number;
+      }) {
+        const result = await client.searchIssues(args);
+        return {
+          content: [{ type: 'text' as const, text: formatters.formatIssues(result) }],
+        };
+      },
+    },
+    {
+      name: 'get_rate_limit',
+      description: 'Check the current GitHub API rate limit status for the configured token.',
+      inputSchema: z.object({}),
+      async handler() {
+        const rateLimit = await client.getRateLimit();
+        return {
+          content: [{ type: 'text' as const, text: formatters.formatRateLimit(rateLimit) }],
+        };
+      },
+    },
   ];
-  if (repo.description) lines.push(`📝 ${repo.description}`);
-  if (repo.language) lines.push(`🏷️ Language: ${repo.language}`);
-  if (detailed) {
-    lines.push(`📅 Created: ${repo.created_at}`);
-    lines.push(`🔄 Updated: ${repo.updated_at}`);
-  }
-  return lines.join('\n');
 }
 
-export const searchRepositoriesTool = {
-  name: 'search_repositories',
-  description: 'Search GitHub repositories by keywords with optional language and sort filters.',
-  inputSchema: z.object({
-    query: z.string().describe('Search keywords'),
-    language: z.string().optional().describe('Filter by programming language, e.g. typescript, python'),
-    sort: z.enum(['stars', 'updated', 'forks']).optional().describe('Sort field'),
-    order: z.enum(['desc', 'asc']).optional().describe('Sort order'),
-    per_page: z.number().int().min(1).max(100).optional().describe('Number of results (1-100)'),
-  }),
-  async handler(args: {
-    query: string;
-    language?: string;
-    sort?: 'stars' | 'updated' | 'forks';
-    order?: 'desc' | 'asc';
-    per_page?: number;
-  }) {
-    const result = await github.searchRepositories(args);
-    const items = result.items.map((repo) => formatRepo(repo)).join('\n\n');
-    return {
-      content: [{ type: 'text' as const, text: `Found ${result.total_count} repositories:\n\n${items}` }],
-    };
-  },
-};
-
-export const getRepositoryTool = {
-  name: 'get_repository',
-  description: 'Get detailed information about a GitHub repository.',
-  inputSchema: z.object({
-    owner: z.string().describe('Repository owner'),
-    repo: z.string().describe('Repository name'),
-  }),
-  async handler(args: { owner: string; repo: string }) {
-    const repo = await github.getRepository(args.owner, args.repo);
-    return {
-      content: [{ type: 'text' as const, text: formatRepo(repo, true) }],
-    };
-  },
-};
-
-export const getReadmeTool = {
-  name: 'get_readme',
-  description: 'Fetch the README content of a GitHub repository.',
-  inputSchema: z.object({
-    owner: z.string().describe('Repository owner'),
-    repo: z.string().describe('Repository name'),
-  }),
-  async handler(args: { owner: string; repo: string }) {
-    const content = await github.getReadme(args.owner, args.repo);
-    return {
-      content: [{ type: 'text' as const, text: content }],
-    };
-  },
-};
-
-export const getUserRepositoriesTool = {
-  name: 'get_user_repositories',
-  description: 'List recent repositories owned by a GitHub user or organization.',
-  inputSchema: z.object({
-    username: z.string().describe('GitHub username or organization'),
-    per_page: z.number().int().min(1).max(100).optional().describe('Number of results (1-100)'),
-  }),
-  async handler(args: { username: string; per_page?: number }) {
-    const repos = await github.getUserRepositories(args.username, args.per_page);
-    const items = repos.map((repo) => formatRepo(repo)).join('\n\n');
-    return {
-      content: [{ type: 'text' as const, text: `Found ${repos.length} repositories:\n\n${items}` }],
-    };
-  },
-};
-
-export const getTrendingRepositoriesTool = {
-  name: 'get_trending_repositories',
-  description:
-    'Discover recently created popular repositories on GitHub. The official GitHub Trending tab was discontinued in 2022; this tool uses the GitHub Search API to find repositories created recently with the highest stars.',
-  inputSchema: z.object({
-    language: z.string().optional().describe('Filter by programming language'),
-    since: z.enum(['daily', 'weekly', 'monthly']).optional().describe('Time window'),
-    per_page: z.number().int().min(1).max(100).optional().describe('Number of results (1-100)'),
-  }),
-  async handler(args: { language?: string; since?: 'daily' | 'weekly' | 'monthly'; per_page?: number }) {
-    const result = await github.getTrendingRepositories(args);
-    const items = result.items.map((repo) => formatRepo(repo)).join('\n\n');
-    return {
-      content: [
-        {
-          type: 'text' as const,
-          text: `Found ${result.total_count} trending repositories:\n\n${items}`,
-        },
-      ],
-    };
-  },
-};
+export type Tool = ReturnType<typeof createTools>[number];

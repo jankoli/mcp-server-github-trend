@@ -1,67 +1,42 @@
 #!/usr/bin/env node
 import { McpServer } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
-import {
-  searchRepositoriesTool,
-  getRepositoryTool,
-  getReadmeTool,
-  getUserRepositoriesTool,
-  getTrendingRepositoriesTool,
-} from './tools.js';
+import { loadConfig } from './config.js';
+import { GitHubClient } from './github.js';
+import { createTools } from './tools.js';
+import { Logger } from './logger.js';
 
-const server = new McpServer({
-  name: 'mcp-server-github-trend',
-  version: '1.0.0',
-});
-
-server.registerTool(
-  searchRepositoriesTool.name,
-  {
-    description: searchRepositoriesTool.description,
-    inputSchema: searchRepositoriesTool.inputSchema,
-  },
-  searchRepositoriesTool.handler
-);
-
-server.registerTool(
-  getRepositoryTool.name,
-  {
-    description: getRepositoryTool.description,
-    inputSchema: getRepositoryTool.inputSchema,
-  },
-  getRepositoryTool.handler
-);
-
-server.registerTool(
-  getReadmeTool.name,
-  {
-    description: getReadmeTool.description,
-    inputSchema: getReadmeTool.inputSchema,
-  },
-  getReadmeTool.handler
-);
-
-server.registerTool(
-  getUserRepositoriesTool.name,
-  {
-    description: getUserRepositoriesTool.description,
-    inputSchema: getUserRepositoriesTool.inputSchema,
-  },
-  getUserRepositoriesTool.handler
-);
-
-server.registerTool(
-  getTrendingRepositoriesTool.name,
-  {
-    description: getTrendingRepositoriesTool.description,
-    inputSchema: getTrendingRepositoriesTool.inputSchema,
-  },
-  getTrendingRepositoriesTool.handler
-);
+const packageVersion = '1.1.0';
 
 async function main() {
+  const config = loadConfig();
+  const logger = new Logger(config.logLevel);
+
+  logger.info('Starting mcp-server-github-trend', { version: packageVersion });
+
+  const client = new GitHubClient(config);
+  const tools = createTools(client);
+
+  const server = new McpServer({
+    name: 'mcp-server-github-trend',
+    version: packageVersion,
+  });
+
+  for (const tool of tools) {
+    server.registerTool(
+      tool.name,
+      {
+        description: tool.description,
+        inputSchema: tool.inputSchema,
+      },
+      tool.handler
+    );
+  }
+
   const transport = new StdioServerTransport();
   await server.connect(transport);
+
+  logger.info('MCP server connected and ready', { toolCount: tools.length });
 }
 
 main().catch((error) => {
