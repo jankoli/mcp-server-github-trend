@@ -223,7 +223,9 @@ class GitHubClient:
 
     async def get_user_profile(self, username: str) -> dict[str, Any]:
         """Fetch user profile."""
-        return cast(dict[str, Any], await self._cached_request(("user", username), f"/users/{username}"))
+        return cast(
+            dict[str, Any], await self._cached_request(("user", username), f"/users/{username}")
+        )
 
     async def get_rate_limit(self) -> dict[str, Any]:
         """Fetch current rate limit status."""
